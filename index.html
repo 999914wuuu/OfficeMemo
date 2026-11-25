@@ -177,7 +177,7 @@ select option{background:var(--page);color:var(--ink)}
 
 .add{display:flex;gap:8px;align-items:center;min-width:0}
 .field{flex:1;min-width:0;min-height:42px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--field)}
-textarea.field{padding:10px 12px;min-height:90px;resize:vertical;line-height:1.55;width:100%}
+textarea.field{padding:10px 12px;min-height:90px;resize:vertical;line-height:1.55;width:100%;flex:0 0 auto;max-height:60vh}
 input[type=time].field{flex:0 0 108px;padding:0 8px}
 .add .btn{min-height:42px;border-radius:10px;padding:0 14px}
 .tog{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:transparent;cursor:pointer;color:var(--muted);white-space:nowrap}
@@ -195,6 +195,11 @@ input[type=time].field{flex:0 0 108px;padding:0 8px}
 .item > .gc,.item > .pill{margin-top:-1px}
 .item > .meta{padding-top:2px}
 .item .txt{flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;line-height:1.45}
+.lined > li{flex-shrink:0}
+#memoList{flex:0 1 auto;max-height:min(62vh,560px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding-right:4px}
+#memoList::after{min-height:calc(var(--row)*2)}
+#memoList .item .txt{line-height:1.75;padding:2px 0}
+#memoList .item{padding:10px 2px 9px}
 .item.done .txt{text-decoration:line-through;color:var(--muted)}
 .item .time{font-family:var(--num);font-weight:500;color:var(--accent);flex:0 0 auto;min-width:5.9em;font-size:14px;white-space:nowrap}
 .item .meta{font-family:var(--num);font-size:12px;color:var(--muted);white-space:nowrap}
@@ -518,7 +523,7 @@ select.field{padding:0 8px;cursor:pointer;color:var(--ink);background-color:var(
       </nav>
     </div>
   </div>
-  <div class="verline">OfficeMemo v2.9</div>
+  <div class="verline">OfficeMemo v2.10</div>
   <div class="stickers" id="stickers"></div>
 </div>
 
