@@ -86,6 +86,8 @@ select option{background:var(--page);color:var(--ink)}
   background:color-mix(in srgb,var(--page) 70%,var(--ink) 12%);color:var(--muted);box-shadow:3px 2px 8px rgba(0,0,0,.08)}
 .tab[aria-selected="true"]{background:var(--page);color:var(--ink);font-weight:500}
 .tab.m-only{display:none}
+.vroot{display:flex;flex-direction:column;flex:1;min-height:0}
+.vseg{margin:0;flex:0 0 auto;min-width:150px}
 
 /* left page */
 .ttop{display:flex;align-items:stretch;gap:8px;width:100%;margin:4px 0 8px}
@@ -267,6 +269,15 @@ input[type=time].field{flex:0 0 108px;padding:0 8px}
 
 /* calendar */
 .calnav{display:flex;gap:4px}
+.daynav{display:flex;align-items:center;gap:4px;margin:6px 0 12px;font-family:var(--num);font-size:14px}
+.daynav a{color:var(--accent);cursor:pointer;text-decoration:none;font-size:13px;margin-left:auto}
+.dnb{border:1px solid var(--line);background:transparent;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:16px;flex:0 0 auto;color:inherit}
+.daypick{border:none;background:transparent;cursor:pointer;font-size:15px;padding:4px 8px;border-radius:8px;color:inherit;min-width:0}
+.daypick::after{content:" ▾";font-size:11px;color:var(--muted)}
+.daypick[aria-expanded="true"],.daypick:hover{background:var(--soft)}
+.calpop{margin:-4px 0 12px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--page)}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:6px;font-family:var(--num);font-size:14px}
+.calpop .cal button{aspect-ratio:1/0.72;font-size:13px}
 .calnav button{border:1px solid var(--line);background:transparent;border-radius:8px;width:34px;height:34px;cursor:pointer;font-size:16px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);margin-top:6px}
 .cal > *{border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -456,7 +467,16 @@ select.field{padding:0 8px;cursor:pointer;color:var(--ink);background-color:var(
         <div class="widgets" id="widgets"></div>
         <div class="sched">
           <div class="ph"><h2 class="pt s">Schedule</h2><button class="btn sm" id="importBtn">匯入</button></div>
-          <div class="psub"><span id="schedDay" class="dfont"></span><a id="backToday" hidden>回到今天</a></div>
+          <div class="daynav">
+            <button class="dnb" id="dayPrev" aria-label="前一天" title="前一天">‹</button>
+            <button class="daypick dfont" id="schedDay" aria-expanded="false" title="打開月曆"></button>
+            <button class="dnb" id="dayNext" aria-label="後一天" title="後一天">›</button>
+            <a id="backToday" hidden>今天</a>
+          </div>
+          <div class="calpop" id="calPop" hidden>
+            <div class="calhead"><button class="dnb" id="calPrev" aria-label="上個月">‹</button><span id="calTitle" class="dfont"></span><button class="dnb" id="calNext" aria-label="下個月">›</button></div>
+            <div class="cal dfont" id="cal"></div>
+          </div>
           <div class="add oneline">
             <div class="trow">
               <select class="field tsel" id="schedTime" aria-label="開始時間" title="開始時間"></select>
@@ -498,6 +518,12 @@ select.field{padding:0 8px;cursor:pointer;color:var(--ink);background-color:var(
           <ul class="lined" id="memoList"></ul>
         </div>
 
+        <div class="pane" data-pane="vocab">
+          <div class="ph"><h2 class="pt">Vocab</h2>
+            <div class="seg vseg" role="tablist"><button data-vseg="cards" aria-selected="true">Cards</button><button data-vseg="add" aria-selected="false">Add</button></div></div>
+          <div class="vroot" id="vocabRoot"><p class="hint">載入中…</p></div>
+        </div>
+
         <div class="pane" data-pane="tlog">
           <div class="ph"><h2 class="pt">Trans-Log</h2></div>
           <div class="psub"><span>筆譯紀錄</span><span id="tlStatus"></span></div>
@@ -505,31 +531,27 @@ select.field{padding:0 8px;cursor:pointer;color:var(--ink);background-color:var(
           <ul class="lined" id="tlList"></ul>
         </div>
 
-        <div class="pane" data-pane="cal">
-          <div class="ph"><h2 class="pt">Calendar</h2>
-            <div class="calnav"><button id="calPrev" aria-label="上個月">‹</button><button id="calNext" aria-label="下個月">›</button></div></div>
-          <div class="psub"><span id="calTitle" class="dfont"></span><a id="calToday">今天</a></div>
-          <div class="cal dfont" id="cal"></div>
-          <p class="hint">點日期，Schedule 會切到那一天，可以先排之後的行程。</p>
-        </div>
       </section>
 
       <nav class="tabs" role="tablist">
         <button class="tab m-only" role="tab" data-tab="today">Today</button>
         <button class="tab" role="tab" data-tab="todo">To do</button>
         <button class="tab" role="tab" data-tab="notes">Notes</button>
-        <button class="tab" role="tab" data-tab="cal">Calendar</button>
+        <button class="tab" role="tab" data-tab="vocab">Vocab</button>
         <button class="tab" role="tab" data-tab="tlog">Trans-Log</button>
       </nav>
     </div>
   </div>
-  <div class="verline">OfficeMemo v2.10</div>
+  <div class="verline">OfficeMemo v3.0</div>
   <div class="stickers" id="stickers"></div>
 </div>
 
 <!-- Stickers -->
 <dialog id="dlgSticker"><div class="dlg">
   <div class="dlg-h"><h3>Stickers</h3><button class="btn ghost sm" data-close>關閉</button></div>
+  <div class="seg" role="tablist"><button data-sseg="lib" aria-selected="true">Library</button><button data-sseg="more" aria-selected="false">More</button></div>
+  <div data-ssegpane="lib"><div id="stkLib"><p class="hint">載入中…</p></div></div>
+  <div data-ssegpane="more" hidden>
   <div class="sec">
     <h4>卡牌</h4>
     <div class="row" style="margin-top:0">
@@ -552,6 +574,7 @@ select.field{padding:0 8px;cursor:pointer;color:var(--ink);background-color:var(
     <p class="hint">也可以在網頁上「複製圖片」後回到這裡按 Ctrl＋V，或把圖片檔拖進頁面。點一下貼紙會出現把手：上方的 ↻ 拖曳旋轉，右下的 ⤡ 拖曳縮放；手機上也可以兩指捏合縮放、旋轉。</p>
   </div>
   <div class="sec"><h4>Emoji</h4><div class="emojis" id="emojis"></div></div>
+  </div>
 </div></dialog>
 
 <!-- Import -->
@@ -855,7 +878,7 @@ const BG_OPTS=[['none','純色'],['grid','方格'],['dots','點點'],['gingham',
 const EMOJI=['⭐','🍮','🌸','☕','📌','💡','🐱','🍀','🎧','📎','✏️','🌙','🍙','🐣','💌','🎀','🔥','✨','🍓','🫧','📚','🗂️','💤','👍'];
 const COLOR_FIELDS=[['bg','背景'],['page','紙張'],['ink','文字'],['accent','重點']];
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const TABS=['today','todo','notes','cal','tlog'];
+const TABS=['today','todo','notes','vocab','tlog'];
 const WD_JA='日月火水木金土',MON_SHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],WD_EN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const DF=()=>S.cur&&S.cur.df==='en'?'en':'ja';
 function fmtDay(d,style){const ja=DF()==='ja';
@@ -877,6 +900,7 @@ if(!TABS.includes(S.tab))S.tab='todo';
 S.sched.forEach(s=>{if(!s.date)s.date=dayKey()});
 if(!S.workFix){if(S.work&&S.work.end==='18:00')S.work.end='17:30';S.workFix=1;}
 if(S.workFix<2){if(S.work&&S.work.start==='09:00')S.work.start='08:30';S.workFix=2;}
+S.stickers.forEach(s=>{if(s.pg==='d:cal')s.pg='d:todo';if(s.pg==='m:cal')s.pg='m:today';});
 S.stickers.forEach(s=>{if(!s.pg)s.pg=(isMobile()?'m:':'d:')+(isMobile()?S.tab:(S.tab==='today'?'todo':S.tab))});
 const curPg=()=>isMobile()?'m:'+S.tab:'d:'+(S.tab==='today'?'todo':S.tab);
 const stickerVisible=s=>{if(s.type==='daily'){if(!S.dailyOn||!s.kind)return false;return isMobile()?(s.id.endsWith('-m')&&S.tab==='today'):s.id.endsWith('-d');}return isMobile()?s.pg==='m:'+S.tab:(s.pg==='d:left'||s.pg===curPg());};
@@ -1207,14 +1231,14 @@ function renderTabs(){const m=isMobile(),tab=(!m&&S.tab==='today')?'todo':S.tab,
   $$('.pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===pane));}
 function goTab(t){const from=TABS.indexOf(S.tab),to=TABS.indexOf(t);if(from===to&&!(t==='today'))return;
   if(curEditSave){curEditSave(true);renderSched();}
-  S.tab=t;selId=null;save();renderTabs();if(t==='cal')renderCal();if(t==='tlog'){renderTlog();tlLoad(false);}
+  S.tab=t;selId=null;save();renderTabs();if(t==='vocab')OM.vocab();if(t==='tlog'){renderTlog();tlLoad(false);}
   if(isMobile()&&from!==to){const pg=t==='today'?$('#pageL'):$('#pageR');pg.classList.remove('flip-n','flip-p');void pg.offsetWidth;pg.classList.add(to>from?'flip-n':'flip-p');}
   renderStickers();}
 $$('.tab').forEach(t=>t.onclick=()=>goTab(t.dataset.tab));
-document.addEventListener('keydown',e=>{const map={Digit1:'todo',Digit2:'notes',Digit3:'cal',Digit4:'tlog',Digit0:'today'};const t=map[e.code];if(!t)return;
+document.addEventListener('keydown',e=>{const map={Digit1:'todo',Digit2:'notes',Digit3:'vocab',Digit4:'tlog',Digit0:'today'};const t=map[e.code];if(!t)return;
   if($$('dialog').some(d=>d.open))return;const a=document.activeElement,typing=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable);
   if(e.ctrlKey||e.metaKey)return;if(typing&&!e.altKey)return;if(t==='today'&&!isMobile())return;e.preventDefault();goTab(t);});
-$$('.tab').forEach(t=>{const k={todo:'1',notes:'2',cal:'3',tlog:'4'}[t.dataset.tab];if(k)t.title=`快捷鍵 ${k}（輸入中按 Alt＋${k}）`;});
+$$('.tab').forEach(t=>{const k={todo:'1',notes:'2',vocab:'3',tlog:'4'}[t.dataset.tab];if(k)t.title=`快捷鍵 ${k}（輸入中按 Alt＋${k}）`;});
 let sw=null;
 $('#book').addEventListener('touchstart',e=>{if(!isMobile()||e.touches.length!==1||e.target.closest('input,textarea,.sticker,.cal,[type=range]')){sw=null;return}sw={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}},{passive:true});
 $('#book').addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;
@@ -1272,7 +1296,7 @@ $('#schedIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)
 $('#backToday').onclick=()=>{selDay=dayKey();const d=new Date();calY=d.getFullYear();calM=d.getMonth();renderSched();renderCal();};
 const timeLabel=s=>s.time?(s.time+(s.end?'–'+s.end:'')):'全天';
 function renderSched(){const isToday=selDay===dayKey(),d=keyToDate(selDay);
-  $('#schedDay').textContent=isToday?(DF()==='ja'?'今日':'Today'):fmtDay(d,'short');
+  $('#schedDay').textContent=fmtDay(d,'short');
   $('#backToday').hidden=isToday;
   const ul=$('#schedList');ul.innerHTML='';const list=sortedSched(selDay);
   if(!list.length){ul.append(h('li',{class:'empty',text:isToday?'今天沒有排行程。':'這天還沒有行程。'}));return}
@@ -1323,11 +1347,15 @@ function renderCal(){const ja=DF()==='ja';$('#calTitle').textContent=ja?`${calY}
   for(let i=0;i<42;i++){const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=dayKey(d);
     if(i===35&&d.getMonth()!==calM)break;const n=counts[k]||0;
     g.append(h('button',{class:(d.getMonth()!==calM?'out ':'')+(k===today?'today ':'')+(k===selDay?'sel':''),'aria-label':`${d.getMonth()+1}月${d.getDate()}日${n?`，${n} 個行程`:''}`,
-      onclick:()=>{selDay=k;if(d.getMonth()!==calM){calY=d.getFullYear();calM=d.getMonth();}renderSched();renderCal();if(isMobile())goTab('today');}},
+      onclick:()=>{selDay=k;if(d.getMonth()!==calM){calY=d.getFullYear();calM=d.getMonth();}renderSched();renderCal();calPop(false);}},
       h('span',{text:d.getDate()}),n?h('i',{class:n>=3?'n3':n===2?'n2':''}):null));}}
 $('#calPrev').onclick=()=>{calM--;if(calM<0){calM=11;calY--}renderCal();};
 $('#calNext').onclick=()=>{calM++;if(calM>11){calM=0;calY++}renderCal();};
-$('#calToday').onclick=()=>$('#backToday').onclick();
+function calPop(on){const p=$('#calPop');if(on===undefined)on=p.hidden;if(on){const d=keyToDate(selDay);calY=d.getFullYear();calM=d.getMonth();renderCal();}p.hidden=!on;$('#schedDay').setAttribute('aria-expanded',on);}
+$('#schedDay').onclick=()=>calPop();
+function shiftDay(n){const d=keyToDate(selDay);d.setDate(d.getDate()+n);selDay=dayKey(d);calY=d.getFullYear();calM=d.getMonth();renderSched();renderCal();}
+$('#dayPrev').onclick=()=>shiftDay(-1);$('#dayNext').onclick=()=>shiftDay(1);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#calPop').hidden&&!$$('dialog').some(d=>d.open))calPop(false);});
 
 /* ---------- notes ---------- */
 function addMemo(){const v=$('#memoIn').value.trim();if(!v)return;S.memos.unshift({id:uid(),text:v,at:Date.now()});$('#memoIn').value='';save();renderMemos();}
@@ -1941,6 +1969,25 @@ matchMedia('(min-width:561px)').addEventListener('change',renderWidgets);
 let lastDay=dayKey();
 setInterval(()=>{tick();if(dayKey()!==lastDay){if(selDay===lastDay)selDay=dayKey();lastDay=dayKey();renderAll();}},1000);
 setInterval(renderMemos,60000);
+
+/* ---------- v3: modules (vocab.js / stickers.js) ---------- */
+const APPV='3.0',GLOSSARY_URL='https://999glossary.joyce85wu-github.workers.dev';
+const modP={};
+function loadMod(n){return modP[n]||(modP[n]=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=`${n}.js?v=${APPV}`;
+  sc.onload=()=>res(window['OM_'+n]);sc.onerror=()=>{delete modP[n];rej(new Error('load'))};document.head.append(sc);}));}
+window.OM={h,$,$$,toast,isMobile,DF,
+  pass:()=>SY.pass||'',syOn,
+  sy:(path,opt={})=>fetch(SY.url.replace(/\/+$/,'')+path,{...opt,headers:{'X-Pass':SY.pass,...(opt.headers||{})}}),
+  gl:(path,opt={})=>fetch(GLOSSARY_URL+path,{...opt,headers:{'X-Pass':SY.pass,...(opt.headers||{})}}),
+  addImg:blob=>stickerFromFile(blob),
+  vocab:()=>loadMod('vocab').then(m=>m&&m.show()).catch(()=>{$('#vocabRoot').innerHTML='<p class="hint">單字卡載入失敗，重新整理再試一次。</p>'}),
+  lib:()=>loadMod('stickers').then(m=>m&&m.show()).catch(()=>{$('#stkLib').innerHTML='<p class="hint">貼紙庫載入失敗，重新整理再試一次。</p>'})};
+let sseg=(()=>{try{return localStorage.getItem('om-sseg')||'lib'}catch(e){return'lib'}})();
+function setSseg(k){sseg=k;try{localStorage.setItem('om-sseg',k)}catch(e){}
+  $$('[data-sseg]').forEach(b=>b.setAttribute('aria-selected',b.dataset.sseg===k));$$('[data-ssegpane]').forEach(p=>p.hidden=p.dataset.ssegpane!==k);if(k==='lib')OM.lib();}
+$$('[data-sseg]').forEach(b=>b.onclick=()=>setSseg(b.dataset.sseg));
+$$('[data-open=dlgSticker]').forEach(b=>b.addEventListener('click',()=>setSseg(sseg)));
+if(S.tab==='vocab')OM.vocab();
 })();
 </script>
 </body>
