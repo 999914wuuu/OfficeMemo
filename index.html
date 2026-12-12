@@ -542,7 +542,7 @@ select.field{padding:0 8px;cursor:pointer;color:var(--ink);background-color:var(
       </nav>
     </div>
   </div>
-  <div class="verline">OfficeMemo v3.0</div>
+  <div class="verline">OfficeMemo v3.1</div>
   <div class="stickers" id="stickers"></div>
 </div>
 
@@ -1971,7 +1971,7 @@ setInterval(()=>{tick();if(dayKey()!==lastDay){if(selDay===lastDay)selDay=dayKey
 setInterval(renderMemos,60000);
 
 /* ---------- v3: modules (vocab.js / stickers.js) ---------- */
-const APPV='3.0',GLOSSARY_URL='https://999glossary.joyce85wu-github.workers.dev';
+const APPV='3.1',GLOSSARY_URL='https://999glossary.joyce85wu-github.workers.dev';
 const modP={};
 function loadMod(n){return modP[n]||(modP[n]=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=`${n}.js?v=${APPV}`;
   sc.onload=()=>res(window['OM_'+n]);sc.onerror=()=>{delete modP[n];rej(new Error('load'))};document.head.append(sc);}));}

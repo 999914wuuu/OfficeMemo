@@ -1,4 +1,4 @@
-/* OfficeMemo — Vocab（單字卡＋新增到 Notion）v1.0
+/* OfficeMemo — Vocab（單字卡＋新增到 Notion）v1.1
    資料來自 999glossary Worker，需要通關密碼（跟 OfficeMemo 雲端同步同一組） */
 (() => {
   const OM = window.OM, { h, toast } = OM;
@@ -21,7 +21,15 @@
 .vres small{grid-column:1/-1;color:var(--muted);font-size:11px}
 .vres .note{padding:8px 10px;color:var(--muted);font-size:12px}
 .vchips{display:flex;gap:6px;flex-wrap:wrap}
-.vcatbtn{margin-left:auto}
+.pane[data-pane="vocab"] .ph{flex-wrap:nowrap}
+.pane[data-pane="vocab"] .pt{flex:0 0 auto;padding-right:.3em;overflow:visible}
+.vseg{flex:0 0 auto!important;min-width:0!important;margin:0!important}
+.vseg button{padding:6px 14px;flex:0 0 auto}
+.vrange{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:4px;justify-content:space-between;text-align:left}
+.vrange span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrange .car{flex:0 0 auto;color:var(--muted);font-size:11px}
+.chip.ico{font-size:15px;padding-left:8px;padding-right:8px;flex:0 0 auto}
+.vpanelhead{margin:0 0 6px}
 .vboard{display:flex;gap:10px;overflow-x:auto;padding:8px 2px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--field)}
 .vcol{flex:0 0 150px;display:flex;flex-direction:column;gap:4px;padding:0 4px}
 .vcol .head{border:none;background:transparent;text-align:left;font-weight:600;font-size:13px;padding:4px 2px;cursor:pointer;color:inherit;display:flex;justify-content:space-between}
@@ -42,7 +50,10 @@
 .vsub.cat{font-size:11px;margin-top:12px}
 .vnav{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--num);font-size:14px}
 .vnav .ctr{color:var(--muted)}
-.vtools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.vnav.m{justify-content:center;font-size:12px}
+.vnav .btn{min-width:44px;font-size:18px;line-height:1}
+.vtools{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;margin-bottom:8px}
+.vtools .chip{white-space:nowrap}
 .vform{display:flex;flex-direction:column;gap:10px}
 .vform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .vform .field{color:var(--ink);font-size:15px}
@@ -163,7 +174,7 @@
 
     // 搜尋
     const res = h('div', { class: 'vres', hidden: true });
-    const inp = h('input', { class: 'field', type: 'search', placeholder: '搜尋（中／日／英／memo）', value: q, autocomplete: 'off', enterkeyhint: 'search' });
+    const inp = h('input', { class: 'field', type: 'search', 'data-k': 'q', 'aria-label': '搜尋', value: q, autocomplete: 'off', enterkeyhint: 'search' });
     const showRes = () => {
       res.innerHTML = ''; if (!q.trim() || document.activeElement !== inp) { res.hidden = true; return; }
       res.hidden = false;
@@ -180,15 +191,22 @@
     inp.addEventListener('focus', showRes);
     inp.addEventListener('blur', () => setTimeout(() => { res.hidden = true; }, 150));
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { q = ''; inp.value = ''; applyFilter(); inp.blur(); render(); } });
-    el.append(h('div', { class: 'vbar', style: 'flex-wrap:nowrap' }, h('div', { class: 'vsearch' }, inp, res), h('button', { class: 'btn sm', text: loading ? '…' : '↻', title: '重新讀取 Notion', onclick: () => load(true) })));
+    el.append(h('div', { class: 'vbar' }, h('div', { class: 'vsearch' }, inp, res)));
 
-    // 資料庫＋分類
-    const chips = h('div', { class: 'vchips' });
-    if (sources.length > 1) ['all', ...sources].forEach(s => chips.append(h('button', { class: 'chip', 'aria-pressed': String(src === s), text: s === 'all' ? '全部' : s, onclick: () => { src = s; pref.src = s; savePref(); applyFilter(); render(); } })));
+    // 一行工具：範圍（資料庫＋分類）、中日、隨機排序、抽一張
     const n = cats.length;
-    const catBtn = h('button', { class: 'chip vcatbtn', 'aria-pressed': String(n > 0 || boardOpen), text: (n === 0 ? '分類：全部' : n === 1 ? `分類：${cats[0]}` : `分類：${cats[0]} 等 ${n} 個`) + (boardOpen ? ' ▴' : ' ▾'), onclick: () => { boardOpen = !boardOpen; render(); } });
-    el.append(h('div', { class: 'vbar' }, chips, catBtn));
+    const rangeText = [src === 'all' ? '' : src, n === 0 ? '' : n === 1 ? cats[0] : `${n} 類`].filter(Boolean).join(' · ') || '全部範圍';
+    el.append(h('div', { class: 'vtools' },
+      h('button', { class: 'chip vrange', 'aria-pressed': String(n > 0 || src !== 'all' || boardOpen), title: '範圍：資料庫和分類', onclick: () => { boardOpen = !boardOpen; render(); } },
+        h('span', { text: rangeText }), h('span', { class: 'car', text: boardOpen ? '▴' : '▾' })),
+      h('button', { class: 'chip', text: lang === 'zh-tw' ? '中→日' : '日→中', title: '切換正面的語言', onclick: () => { lang = lang === 'zh-tw' ? 'jp' : 'zh-tw'; pref.lang = lang; savePref(); flipped = false; render(); } }),
+      h('button', { class: 'chip ico', 'aria-pressed': String(shuffled), text: '🔀', title: shuffled ? '隨機排序中（再按一次恢復原本順序）' : '隨機排序：打亂順序一張張看', onclick: () => { shuffled = !shuffled; applyFilter(); render(); toast(shuffled ? '已打亂順序' : '恢復原本順序'); } }),
+      h('button', { class: 'chip ico', text: '🎲', title: '抽一張：直接跳到隨便一張', onclick: () => { if (list.length) { idx = Math.floor(Math.random() * list.length); flipped = false; renderCardOnly(); } } })));
+
     if (boardOpen) {
+      const chips = h('div', { class: 'vchips' });
+      if (sources.length > 1) ['all', ...sources].forEach(s => chips.append(h('button', { class: 'chip', 'aria-pressed': String(src === s), text: s === 'all' ? '全部資料庫' : s, onclick: () => { src = s; pref.src = s; savePref(); applyFilter(); render(); } })));
+      el.append(h('div', { class: 'vpanelhead' }, chips));
       const board = h('div', { class: 'vboard' });
       columns().forEach(([title, items]) => {
         const on = items.filter(c => cats.includes(c)).length, allOn = on === items.length;
@@ -196,14 +214,11 @@
         items.forEach(c => col.append(h('button', { class: 'chip', 'aria-pressed': String(cats.includes(c)), text: items.short[c] || c, onclick: () => { cats = cats.includes(c) ? cats.filter(x => x !== c) : [...cats, c]; applyFilter(); render(); } })));
         board.append(col);
       });
-      el.append(board, h('div', { class: 'vboardfoot' }, h('button', { class: 'btn ghost sm', text: '清除', onclick: () => { cats = []; applyFilter(); render(); } }), h('button', { class: 'btn primary sm', text: '完成', onclick: () => { boardOpen = false; render(); } })));
+      el.append(board, h('div', { class: 'vboardfoot' },
+        h('button', { class: 'btn ghost sm', text: loading ? '讀取中…' : '↻ 重新讀取', title: '重新讀取 Notion', style: 'margin-right:auto', onclick: () => load(true) }),
+        h('button', { class: 'btn ghost sm', text: '清除', onclick: () => { cats = []; src = 'all'; pref.src = 'all'; savePref(); applyFilter(); render(); } }),
+        h('button', { class: 'btn primary sm', text: '完成', onclick: () => { boardOpen = false; render(); } })));
     }
-
-    // 工具列
-    el.append(h('div', { class: 'vtools' },
-      h('button', { class: 'chip', text: lang === 'zh-tw' ? '中 → 日' : '日 → 中', onclick: () => { lang = lang === 'zh-tw' ? 'jp' : 'zh-tw'; pref.lang = lang; savePref(); flipped = false; render(); } }),
-      h('button', { class: 'chip', 'aria-pressed': String(shuffled), text: shuffled ? '隨機中' : '隨機排序', onclick: () => { shuffled = !shuffled; applyFilter(); render(); } }),
-      h('button', { class: 'chip', text: '抽一張', onclick: () => { if (list.length) { idx = Math.floor(Math.random() * list.length); flipped = false; renderCardOnly(); } } })));
     if (err) el.append(h('p', { class: 'hint', text: err }));
 
     el.append(h('div', { id: 'vcardBox', style: 'display:flex;flex-direction:column;flex:1 1 auto;min-height:0' }));
@@ -223,13 +238,22 @@
     if (c.memo) back.append(h('div', { class: 'vsub memo', text: c.memo }));
     back.append(h('div', { class: 'vsub cat', text: (c.categories || []).join(' / ') + (c.source ? '  ·  ' + c.source : '') }));
     const inner = h('div', { class: 'vinner' + (flipped ? ' flip' : '') }, front, back);
-    const card = h('div', { class: 'vcard', title: '點一下翻面（空白鍵）' }, inner);
-    card.onclick = () => { flipped = !flipped; inner.classList.toggle('flip', flipped); };
+    const card = h('div', { class: 'vcard', title: OM.isMobile() ? '點一下翻面，左右滑換卡' : '點一下翻面（空白鍵）' }, inner);
     const go = d => { idx = (idx + d + list.length) % list.length; flipped = false; renderCardOnly(); };
-    box.append(card, h('div', { class: 'vnav' },
-      h('button', { class: 'btn sm', text: '← 上一張', onclick: () => go(-1) }),
-      h('span', { class: 'ctr', text: `${idx + 1} / ${list.length}` }),
-      h('button', { class: 'btn sm', text: '下一張 →', onclick: () => go(1) })));
+    // 手機：在卡片上左右滑換卡（不會切到別的分頁）
+    let tx = null, ty = 0, swiped = false;
+    card.addEventListener('touchstart', e => { e.stopPropagation(); if (e.touches.length !== 1) { tx = null; return; } tx = e.touches[0].clientX; ty = e.touches[0].clientY; swiped = false; }, { passive: true });
+    card.addEventListener('touchend', e => {
+      e.stopPropagation(); if (tx === null) return;
+      const t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty; tx = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) { swiped = true; go(dx < 0 ? 1 : -1); }
+    }, { passive: true });
+    card.onclick = () => { if (swiped) { swiped = false; return; } flipped = !flipped; inner.classList.toggle('flip', flipped); };
+    const ctr = h('span', { class: 'ctr', text: `${idx + 1} / ${list.length}` });
+    box.append(card, OM.isMobile() ? h('div', { class: 'vnav m' }, ctr) : h('div', { class: 'vnav' },
+      h('button', { class: 'btn sm', text: '‹', title: '上一張（←）', 'aria-label': '上一張', onclick: () => go(-1) }),
+      ctr,
+      h('button', { class: 'btn sm', text: '›', title: '下一張（→）', 'aria-label': '下一張', onclick: () => go(1) })));
     box._go = go;
   }
 
@@ -253,7 +277,7 @@
       dup.textContent = hit ? `已經有了：${hit['zh-tw']}｜${hit.jp}（${hit.source}）` : '';
     };
     const field = (k, label, ph, opt = {}) => {
-      const inp = h(opt.area ? 'textarea' : 'input', { class: 'field', placeholder: ph, value: opt.area ? null : draft[k], lang: opt.lang || null });
+      const inp = h(opt.area ? 'textarea' : 'input', { class: 'field', placeholder: ph, 'data-k': k, value: opt.area ? null : draft[k], lang: opt.lang || null });
       if (opt.area) inp.value = draft[k];
       inp.addEventListener('input', () => { draft[k] = inp.value; if (k === 'zh' || k === 'jp') checkDup(); });
       return h('label', {}, label, inp);
@@ -262,7 +286,7 @@
     const cbox = h('div', { class: 'vcats' });
     const opts = [...new Set([...(db.cats || []), ...addCats])];
     opts.forEach(c => cbox.append(h('button', { class: 'chip', 'aria-pressed': String(addCats.includes(c)), text: c, onclick: () => { addCats = addCats.includes(c) ? addCats.filter(x => x !== c) : [...addCats, c]; render(); } })));
-    const nc = h('input', { class: 'field', placeholder: '沒有適合的分類就打新的', value: draft.newCat });
+    const nc = h('input', { class: 'field', placeholder: '沒有適合的分類就打新的', 'data-k': 'newCat', value: draft.newCat });
     nc.addEventListener('input', () => { draft.newCat = nc.value; });
     const addNew = () => { const v = draft.newCat.trim(); if (!v) return; if (!addCats.includes(v)) addCats.push(v); draft.newCat = ''; render(); };
     nc.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addNew(); } });
@@ -291,10 +315,10 @@
   function render() {
     const el = root(); if (!el) return;
     document.querySelectorAll('[data-vseg]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.vseg === view)));
-    const focusId = document.activeElement && el.contains(document.activeElement) ? document.activeElement.placeholder : null;
+    const focusId = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.k : null;
     el.innerHTML = '';
     if (view === 'add') renderAdd(el); else renderCards(el);
-    if (focusId) { const f = [...el.querySelectorAll('input,textarea')].find(x => x.placeholder === focusId); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
+    if (focusId) { const f = el.querySelector(`[data-k="${focusId}"]`); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
   }
   document.querySelectorAll('[data-vseg]').forEach(b => b.onclick = () => { view = b.dataset.vseg; render(); if (view === 'add') loadSchema(); });
 
