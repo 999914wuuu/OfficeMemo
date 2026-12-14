@@ -1,4 +1,4 @@
-/* OfficeMemo — Vocab（單字卡＋新增到 Notion）v1.1
+/* OfficeMemo — Vocab（單字卡＋新增到 Notion）v1.2
    資料來自 999glossary Worker，需要通關密碼（跟 OfficeMemo 雲端同步同一組） */
 (() => {
   const OM = window.OM, { h, toast } = OM;
@@ -30,6 +30,7 @@
 .vrange .car{flex:0 0 auto;color:var(--muted);font-size:11px}
 .chip.ico{font-size:15px;padding-left:8px;padding-right:8px;flex:0 0 auto}
 .vpanelhead{margin:0 0 6px}
+#vocabRoot{padding-top:14px}
 .vboard{display:flex;gap:10px;overflow-x:auto;padding:8px 2px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--field)}
 .vcol{flex:0 0 150px;display:flex;flex-direction:column;gap:4px;padding:0 4px}
 .vcol .head{border:none;background:transparent;text-align:left;font-weight:600;font-size:13px;padding:4px 2px;cursor:pointer;color:inherit;display:flex;justify-content:space-between}
@@ -127,7 +128,7 @@
       });
       return [title, items];
     });
-    const rest = all.filter(c => !used.has(c)); if (rest.length) cols.push(['其他', rest]);
+    const rest = all.filter(c => !used.has(c)); rest.short = {}; if (rest.length) cols.push(['其他', rest]);
     return cols.filter(([, it]) => it.length);
   }
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
