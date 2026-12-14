@@ -1,8 +1,8 @@
-/* OfficeMemo — Sticker Library（pCloud 貼紙庫）v1.0
+/* OfficeMemo — Sticker Library（pCloud 貼紙庫）v1.1
    圖片經 OfficeMemo 的 Worker 從 pCloud 讀取；縮圖和原圖會存在這台裝置的瀏覽器裡 */
 (() => {
   const OM = window.OM, { h, toast } = OM;
-  const LIST_KEY = 'om-stk-list', RECENT_KEY = 'om-stk-recent', CACHE_NAME = 'om-stk-v1';
+  const LIST_KEY = 'om-stk-list', RECENT_KEY = 'om-stk-recent', CACHE_NAME = 'om-stk-v1', ANIM_KEY = 'om-stk-anim';
 
   const css = `
 #stkLib{min-height:200px}
@@ -10,12 +10,21 @@
 .sbar .field{flex:1}
 .shead{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px;font-weight:600}
 .shead .n{color:var(--muted);font-weight:400;font-size:12px}
-.sgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.sgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
 .sgroup{border:1px solid var(--line);background:var(--field);border-radius:14px;padding:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:inherit;min-width:0}
 .sgroup:hover{border-color:var(--accent)}
 .sgroup .cv{width:64px;height:64px;display:flex;align-items:center;justify-content:center;font-size:26px}
 .sgroup .cv img{max-width:100%;max-height:100%;object-fit:contain}
-.sgroup b{font-weight:500;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgroup{justify-content:flex-start}
+.sgroup b{font-weight:500;font-size:13px;line-height:1.35;max-width:100%;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.sitem.anim::after{content:"▶";position:absolute;right:5px;bottom:4px;font-size:9px;color:var(--muted)}
+.sprev{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
+.sprevbox{background:var(--page);border-radius:18px;padding:16px;width:min(360px,100%);display:flex;flex-direction:column;gap:12px;align-items:center}
+.sprevimg{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:var(--field);border-radius:14px;padding:14px}
+.sprevimg img{max-width:100%;max-height:100%;object-fit:contain}
+.sprevnm{font-size:13px;color:var(--muted);text-align:center;overflow-wrap:anywhere}
+.sprevbtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.sprevbtns .btn{min-height:40px}
 .sgroup small{color:var(--muted);font-size:11px}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
 .sitem{aspect-ratio:1;border:1px solid transparent;border-radius:12px;background:var(--field);display:flex;align-items:center;justify-content:center;padding:6px;cursor:pointer;position:relative;
@@ -108,6 +117,46 @@
   }
   const pngOf = it => getBlob('file', it).then(asPng);
 
+  let animMap = (() => { try { return JSON.parse(localStorage.getItem(ANIM_KEY)) || {}; } catch (e) { return {}; } })();
+  async function isAnimated(it) {
+    const k = it.id + ':' + it.h;
+    if (k in animMap) return animMap[k];
+    const b = await getBlob('file', it), u8 = new Uint8Array(await b.slice(0, 400000).arrayBuffer());
+    let anim = false;
+    for (let i = 8; i + 8 < u8.length;) {   // 走過 PNG 的區塊：IDAT 之前出現 acTL 就是動態 PNG
+      const len = (u8[i] << 24 | u8[i + 1] << 16 | u8[i + 2] << 8 | u8[i + 3]) >>> 0;
+      const type = String.fromCharCode(u8[i + 4], u8[i + 5], u8[i + 6], u8[i + 7]);
+      if (type === 'acTL') { anim = true; break; }
+      if (type === 'IDAT' || type === 'IEND') break;
+      i += 12 + len;
+    }
+    if (b.type === 'image/gif') anim = true;
+    animMap[k] = anim;
+    try { localStorage.setItem(ANIM_KEY, JSON.stringify(animMap)); } catch (e) {}
+    return anim;
+  }
+  let gifLib = null;
+  const loadGifLib = () => gifLib || (gifLib = new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = 'apng2gif.js?v=1.0';
+    sc.onload = () => res(window.apngToGif); sc.onerror = () => { gifLib = null; rej(new Error('load')); }; document.head.append(sc);
+  }));
+  async function saveGif(it) {
+    try {
+      const src = await getBlob('file', it);
+      const gif = src.type === 'image/gif' ? src : (await loadGifLib())(await src.arrayBuffer());
+      await shareOrDownload(gif, `${it.n}.gif`);
+      addRecent(it);
+    } catch (e) { toast('轉成 GIF 失敗'); }
+  }
+  async function shareOrDownload(blob, name) {
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
+  }
+
   function addRecent(it) { recent = [it.id, ...recent.filter(x => x !== it.id)].slice(0, 24); try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch (e) {} }
 
   /* ---------- 動作 ---------- */
@@ -125,12 +174,10 @@
   }
   async function saveImg(it) {
     try {
-      const b = await pngOf(it), file = new File([b], `${it.n}.png`, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); addRecent(it); return; }
-        catch (e) { if (e.name === 'AbortError') return; }
-      }
-      const a = h('a', { href: URL.createObjectURL(b), download: file.name }); document.body.append(a); a.click(); a.remove();
+      const b = await getBlob('file', it);
+      const keep = b.type === 'image/png' || b.type === 'image/gif';   // 原檔是 PNG／GIF 就原封不動存（動態的也保留）
+      const out = keep ? b : await asPng(b);
+      await shareOrDownload(out, `${it.n}.${out.type === 'image/gif' ? 'gif' : 'png'}`);
       addRecent(it);
     } catch (e) { toast('存不下來，再試一次'); }
   }
@@ -148,6 +195,32 @@
       toast(`已設成「${it.g}」的封面`);
     } catch (e) { toast('封面沒設成功，再試一次'); }
   }
+
+  let prevEl = null, prevUrl = null;
+  function closePreview() { if (prevEl) { prevEl.remove(); prevEl = null; } if (prevUrl) { URL.revokeObjectURL(prevUrl); prevUrl = null; } }
+  function openPreview(it) {
+    closePreview(); closeMenu();
+    const save = navigator.canShare ? '存到照片' : '下載';
+    const img = h('img', { alt: it.n });
+    if (urls.has(it.id + it.h)) img.src = urls.get(it.id + it.h);
+    const btns = h('div', { class: 'sprevbtns' },
+      h('button', { class: 'btn', text: '複製', onclick: () => copy(it) }),
+      h('button', { class: 'btn', text: save, onclick: () => saveImg(it) }),
+      h('button', { class: 'btn', text: '貼到這頁', onclick: () => { closePreview(); paste(it); } }),
+      it.g ? h('button', { class: 'btn', text: '設成封面', onclick: () => setCover(it) }) : null);
+    const box = h('div', { class: 'sprevbox' }, h('div', { class: 'sprevimg' }, img), h('div', { class: 'sprevnm', text: it.n }), btns);
+    prevEl = h('div', { class: 'sprev' }, box);
+    prevEl.addEventListener('click', e => { if (e.target === prevEl) closePreview(); });
+    const dlg = document.getElementById('dlgSticker');
+    (dlg && dlg.open ? dlg : document.body).append(prevEl);
+    getBlob('file', it).then(b => { if (!prevEl || !box.isConnected) return; prevUrl = URL.createObjectURL(b); img.src = prevUrl; }).catch(() => {});
+    isAnimated(it).then(anim => {
+      if (!anim || !box.isConnected) return;
+      btns.insertBefore(h('button', { class: 'btn', text: '存成 GIF', onclick: () => saveGif(it) }), btns.children[2]);
+      document.querySelectorAll(`.sitem[data-k="${it.id}:${it.h}"]`).forEach(x => x.classList.add('anim'));
+    }).catch(() => {});
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && prevEl) { e.stopPropagation(); e.preventDefault(); closePreview(); } }, true);
 
   let menuEl = null;
   function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
@@ -172,13 +245,14 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuEl) { e.stopPropagation(); closeMenu(); } }, true);
 
   function itemEl(it) {
-    const b = h('div', { class: 'sitem', role: 'button', tabindex: '0', title: `${it.n}　點一下複製，長按有更多選項` }, lazyImg(it));
+    const k = it.id + ':' + it.h;
+    const b = h('div', { class: 'sitem' + (animMap[k] ? ' anim' : ''), 'data-k': k, role: 'button', tabindex: '0', title: `${it.n}　點一下複製並放大，長按有更多選項` }, lazyImg(it));
     let t = null, sx = 0, sy = 0, long = false;
     b.addEventListener('pointerdown', e => { if (e.button > 0) return; long = false; sx = e.clientX; sy = e.clientY; clearTimeout(t); t = setTimeout(() => { long = true; openMenu(it, sx, sy); }, 480); });
     b.addEventListener('pointermove', e => { if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) clearTimeout(t); });
     b.addEventListener('pointerup', () => { clearTimeout(t); });
     b.addEventListener('pointercancel', () => clearTimeout(t));
-    b.addEventListener('click', () => { if (long) { long = false; return; } copy(it, b); });
+    b.addEventListener('click', () => { if (long) { long = false; return; } copy(it, b); openPreview(it); });
     b.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(t); long = true; openMenu(it, e.clientX, e.clientY); });
     b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copy(it, b); } });
     return b;
@@ -231,7 +305,7 @@
     const rec = recent.map(byId).filter(Boolean);
     if (rec.length) wrap.append(groupCard('Recent', rec.length, null, '🕘', () => { view.g = '__recent'; render(); }));
     groups().forEach(g => wrap.append(groupCard(g.name, g.items.length, g.cover, null, () => { view.g = g.name; render(); })));
-    el.append(wrap, h('p', { class: 'hint', text: '點貼紙＝複製；長按（電腦按右鍵）可以存到照片、貼到這頁，或設成群組封面。新貼紙用 pCloud App 存進貼紙資料夾就會出現。' }));
+    el.append(wrap, h('p', { class: 'hint', text: '點貼紙＝複製並放大，會動的貼紙在放大畫面裡會動，也可以存成 GIF；長按（電腦按右鍵）直接叫出選單。新貼紙用 pCloud App 存進貼紙資料夾就會出現。' }));
   }
 
   window.OM_stickers = { show() { render(); if (!fetchedOnce) loadList(false); } };
