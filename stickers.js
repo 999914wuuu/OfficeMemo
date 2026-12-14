@@ -1,4 +1,4 @@
-/* OfficeMemo — Sticker Library（pCloud 貼紙庫）v1.1
+/* OfficeMemo — Sticker Library（pCloud 貼紙庫）v1.2
    圖片經 OfficeMemo 的 Worker 從 pCloud 讀取；縮圖和原圖會存在這台裝置的瀏覽器裡 */
 (() => {
   const OM = window.OM, { h, toast } = OM;
@@ -10,13 +10,18 @@
 .sbar .field{flex:1}
 .shead{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px;font-weight:600}
 .shead .n{color:var(--muted);font-weight:400;font-size:12px}
-.sgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
-.sgroup{border:1px solid var(--line);background:var(--field);border-radius:14px;padding:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:inherit;min-width:0}
+.sgroups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.sgroup{border:1px solid var(--line);background:var(--field);border-radius:14px;padding:8px 10px 8px 8px;cursor:pointer;display:flex;flex-direction:row;align-items:center;gap:10px;color:inherit;min-width:0;text-align:left}
 .sgroup:hover{border-color:var(--accent)}
-.sgroup .cv{width:64px;height:64px;display:flex;align-items:center;justify-content:center;font-size:26px}
+.sgroup .cv{width:52px;height:52px;flex:0 0 52px;display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--muted)}
+.sgroup .tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .sgroup .cv img{max-width:100%;max-height:100%;object-fit:contain}
-.sgroup{justify-content:flex-start}
-.sgroup b{font-weight:500;font-size:13px;line-height:1.35;max-width:100%;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.sgroup b{font-weight:500;font-size:13px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.scrumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0 0 10px;font-size:14px}
+.scrumb button{border:none;background:transparent;color:var(--accent);cursor:pointer;padding:4px 2px;font:inherit}
+.scrumb .cur{font-weight:600;padding:4px 2px}
+.scrumb .sep{color:var(--muted)}
+.scrumb .n{color:var(--muted);font-size:12px;margin-left:6px}
 .sitem.anim::after{content:"▶";position:absolute;right:5px;bottom:4px;font-size:9px;color:var(--muted)}
 .sprev{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
 .sprevbox{background:var(--page);border-radius:18px;padding:16px;width:min(360px,100%);display:flex;flex-direction:column;gap:12px;align-items:center}
@@ -46,6 +51,8 @@
   let loading = false, err = '', view = { g: null }, q = '', fetchedOnce = false;
   const root = () => document.getElementById('stkLib');
   const byId = id => data && data.items.find(x => x.id === id);
+  const dirOf = it => (it.p || '').split('/').slice(0, -1).join('/');   // 貼紙所在資料夾，例如「A/B」
+  const nameOf = path => path.split('/').pop();
 
   async function loadList(fresh) {
     if (loading) return; loading = true; err = '';
@@ -187,12 +194,12 @@
 
   async function setCover(it) {
     try {
-      const r = await OM.sy('/stk/cover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ g: it.g, p: it.p }) });
+      const r = await OM.sy('/stk/cover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ g: dirOf(it), p: it.p }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || j.error) throw new Error(j.error || r.status);
-      (data.covers = data.covers || {})[it.g] = it;
+      (data.covers = data.covers || {})[dirOf(it)] = it;
       try { localStorage.setItem(LIST_KEY, JSON.stringify(data)); } catch (e) {}
-      toast(`已設成「${it.g}」的封面`);
+      toast(`已設成「${nameOf(dirOf(it))}」的封面`);
     } catch (e) { toast('封面沒設成功，再試一次'); }
   }
 
@@ -207,7 +214,7 @@
       h('button', { class: 'btn', text: '複製', onclick: () => copy(it) }),
       h('button', { class: 'btn', text: save, onclick: () => saveImg(it) }),
       h('button', { class: 'btn', text: '貼到這頁', onclick: () => { closePreview(); paste(it); } }),
-      it.g ? h('button', { class: 'btn', text: '設成封面', onclick: () => setCover(it) }) : null);
+      dirOf(it) ? h('button', { class: 'btn', text: '設成封面', onclick: () => setCover(it) }) : null);
     const box = h('div', { class: 'sprevbox' }, h('div', { class: 'sprevimg' }, img), h('div', { class: 'sprevnm', text: it.n }), btns);
     prevEl = h('div', { class: 'sprev' }, box);
     prevEl.addEventListener('click', e => { if (e.target === prevEl) closePreview(); });
@@ -233,7 +240,7 @@
       h('button', { text: '複製', onclick: () => { closeMenu(); copy(it); } }),
       h('button', { text: save, onclick: () => { closeMenu(); saveImg(it); } }),
       h('button', { text: '貼到這頁', onclick: () => { closeMenu(); paste(it); } }),
-      it.g ? h('button', { text: '設成封面', onclick: () => { closeMenu(); setCover(it); } }) : null,
+      dirOf(it) ? h('button', { text: '設成封面', onclick: () => { closeMenu(); setCover(it); } }) : null,
       h('button', { text: '取消', onclick: closeMenu }));
     const dlg = document.getElementById('dlgSticker');
     (dlg && dlg.open ? dlg : document.body).append(menuEl);
@@ -259,20 +266,37 @@
   }
 
   /* ---------- 畫面 ---------- */
-  const groups = () => {
-    const m = new Map();
-    data.items.forEach(it => { const g = it.g || '未分組'; if (!m.has(g)) m.set(g, []); m.get(g).push(it); });
-    return [...m.entries()].map(([name, items]) => ({ name, items, cover: (data.covers && data.covers[name]) || items[0] }));
-  };
+  // 某個資料夾底下：子資料夾、直接放在這層的貼紙
+  function folderInfo(path) {
+    const subs = new Map(), direct = [];
+    const pre = path ? path + '/' : '';
+    data.items.forEach(it => {
+      const d = dirOf(it);
+      if (d === path) { direct.push(it); return; }
+      if (path && !d.startsWith(pre)) return;
+      if (!path && !d) return;
+      const name = d.slice(pre.length).split('/')[0];
+      if (!subs.has(name)) subs.set(name, []);
+      subs.get(name).push(it);
+    });
+    return { direct, subs: [...subs.entries()].map(([name, items]) => {
+      const full = pre + name;
+      const hasSub = items.some(it => dirOf(it) !== full);
+      const own = items.filter(it => dirOf(it) === full);
+      return { name, full, items, hasSub, cover: hasSub ? null : ((data.covers && data.covers[full]) || own[0]) };
+    }) };
+  }
+  const STACK = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="7" y="3.5" width="11" height="14" rx="2" transform="rotate(8 12.5 10.5)"/><rect x="5.5" y="5" width="11" height="14" rx="2" transform="rotate(-6 11 12)"/><rect x="6.5" y="6.5" width="11" height="14" rx="2" fill="var(--field)"/></svg>';
   // （封面沒選時由 Worker 固定挑一張；長按貼紙 →「設成封面」可以換）
   function grid(items) {
     if (!items.length) return h('div', { class: 'sempty', text: '沒有符合的貼紙。' });
     const g = h('div', { class: 'sgrid' }); items.forEach(it => g.append(itemEl(it))); return g;
   }
-  function groupCard(name, count, cover, icon, onclick) {
+  function groupCard(name, count, cover, icon, onclick, stack) {
     const cv = h('span', { class: 'cv' });
-    if (cover) cv.append(lazyImg(cover)); else cv.textContent = icon || '✦';
-    return h('button', { class: 'sgroup', onclick }, cv, h('b', { text: name }), h('small', { text: `${count} 張` }));
+    if (stack) cv.innerHTML = STACK;
+    else if (cover) cv.append(lazyImg(cover)); else cv.textContent = icon || '✦';
+    return h('button', { class: 'sgroup', title: name, onclick }, cv, h('span', { class: 'tx' }, h('b', { text: name }), h('small', { text: `${count} 張` })));
   }
 
   function render() {
@@ -295,17 +319,42 @@
       el.append(h('div', { class: 'shead' }, '搜尋結果', h('span', { class: 'n', text: `${hits.length} 張` })), grid(hits));
       return;
     }
-    if (view.g) {
-      const items = view.g === '__recent' ? recent.map(byId).filter(Boolean) : data.items.filter(it => (it.g || '未分組') === view.g);
-      el.append(h('div', { class: 'shead' }, h('button', { class: 'btn ghost sm', text: '‹ 群組', onclick: () => { view.g = null; render(); } }),
-        view.g === '__recent' ? 'Recent' : view.g, h('span', { class: 'n', text: `${items.length} 張` })), grid(items));
+    const go = path => { view.g = path; render(); el.scrollIntoView({ block: 'nearest' }); };
+    if (view.g === '__recent') {
+      const items = recent.map(byId).filter(Boolean);
+      el.append(h('div', { class: 'scrumb' }, h('button', { text: '群組', onclick: () => go(null) }), h('span', { class: 'sep', text: '/' }), h('span', { class: 'cur', text: 'Recent' })), grid(items));
       return;
     }
+    if (view.g === '__root') {
+      const items = folderInfo('').direct;
+      el.append(h('div', { class: 'scrumb' }, h('button', { text: '群組', onclick: () => go(null) }), h('span', { class: 'sep', text: '/' }), h('span', { class: 'cur', text: '未分組' })), grid(items));
+      return;
+    }
+    if (view.g && !data.items.some(it => (dirOf(it) + '/').startsWith(view.g + '/'))) view.g = null;   // 資料夾不見了就回最外層
+    const path = view.g || '';
+    const info = folderInfo(path);
+    if (path) {
+      const parts = path.split('/'), crumb = h('div', { class: 'scrumb' }, h('button', { text: '群組', onclick: () => go(null) }));
+      parts.forEach((p, i) => {
+        crumb.append(h('span', { class: 'sep', text: '/' }));
+        if (i === parts.length - 1) crumb.append(h('span', { class: 'cur', text: p }));
+        else crumb.append(h('button', { text: p, onclick: () => go(parts.slice(0, i + 1).join('/')) }));
+      });
+      const total = info.direct.length + info.subs.reduce((a, x) => a + x.items.length, 0);
+      crumb.append(h('span', { class: 'n', text: `${total} 張` }));
+      el.append(crumb);
+    }
     const wrap = h('div', { class: 'sgroups' });
-    const rec = recent.map(byId).filter(Boolean);
-    if (rec.length) wrap.append(groupCard('Recent', rec.length, null, '🕘', () => { view.g = '__recent'; render(); }));
-    groups().forEach(g => wrap.append(groupCard(g.name, g.items.length, g.cover, null, () => { view.g = g.name; render(); })));
-    el.append(wrap, h('p', { class: 'hint', text: '點貼紙＝複製並放大，會動的貼紙在放大畫面裡會動，也可以存成 GIF；長按（電腦按右鍵）直接叫出選單。新貼紙用 pCloud App 存進貼紙資料夾就會出現。' }));
+    if (!path) {
+      const rec = recent.map(byId).filter(Boolean);
+      if (rec.length) wrap.append(groupCard('Recent', rec.length, null, '🕘', () => go('__recent')));
+    }
+    info.subs.forEach(f => wrap.append(groupCard(f.name, f.items.length, f.cover, null, () => go(f.full), f.hasSub)));
+    if (!path && info.direct.length) wrap.append(groupCard('未分組', info.direct.length, info.direct[0], null, () => go('__root')));
+    if (wrap.children.length) el.append(wrap);
+    if (path && info.direct.length) el.append(grid(info.direct));
+    if (path) return;
+    el.append(h('p', { class: 'hint', text: '點貼紙＝複製並放大，會動的貼紙在放大畫面裡會動，也可以存成 GIF；長按（電腦按右鍵）直接叫出選單。新貼紙用 pCloud App 存進貼紙資料夾就會出現。' }));
   }
 
   window.OM_stickers = { show() { render(); if (!fetchedOnce) loadList(false); } };
