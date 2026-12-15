@@ -1,4 +1,4 @@
-/* OfficeMemo — Sticker Library（pCloud 貼紙庫）v1.2
+/* OfficeMemo — Sticker Library（pCloud 貼紙庫）v1.3
    圖片經 OfficeMemo 的 Worker 從 pCloud 讀取；縮圖和原圖會存在這台裝置的瀏覽器裡 */
 (() => {
   const OM = window.OM, { h, toast } = OM;
@@ -49,6 +49,25 @@
   let data = (() => { try { return JSON.parse(localStorage.getItem(LIST_KEY)); } catch (e) { return null; } })();
   let recent = (() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch (e) { return []; } })();
   let loading = false, err = '', view = { g: null }, q = '', fetchedOnce = false;
+  const SORTS = [['name', '名稱'], ['new', '最新'], ['used', '最近用']];
+  let sortBy = (() => { try { return localStorage.getItem('om-stk-sort') || 'name'; } catch (e) { return 'name'; } })();
+  const tOf = it => { const t = Date.parse(it.m || ''); return isNaN(t) ? 0 : t; };
+  const usedRank = it => { const i = recent.indexOf(it.id); return i < 0 ? 1e9 : i; };
+  const byName = (a, b) => a.localeCompare(b, 'ja', { numeric: true });
+  function sortItems(list) {
+    const a = [...list];
+    if (sortBy === 'new') a.sort((x, y) => tOf(y) - tOf(x) || byName(x.n, y.n));
+    else if (sortBy === 'used') a.sort((x, y) => usedRank(x) - usedRank(y) || byName(x.n, y.n));
+    else a.sort((x, y) => byName(x.n, y.n));
+    return a;
+  }
+  function sortFolders(list) {
+    const a = [...list];
+    if (sortBy === 'new') a.sort((x, y) => Math.max(...y.items.map(tOf)) - Math.max(...x.items.map(tOf)) || byName(x.name, y.name));
+    else if (sortBy === 'used') a.sort((x, y) => Math.min(...x.items.map(usedRank)) - Math.min(...y.items.map(usedRank)) || byName(x.name, y.name));
+    else a.sort((x, y) => byName(x.name, y.name));
+    return a;
+  }
   const root = () => document.getElementById('stkLib');
   const byId = id => data && data.items.find(x => x.id === id);
   const dirOf = it => (it.p || '').split('/').slice(0, -1).join('/');   // 貼紙所在資料夾，例如「A/B」
@@ -164,7 +183,7 @@
     const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
   }
 
-  function addRecent(it) { recent = [it.id, ...recent.filter(x => x !== it.id)].slice(0, 24); try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch (e) {} }
+  function addRecent(it) { recent = [it.id, ...recent.filter(x => x !== it.id)].slice(0, 100); try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch (e) {} }
 
   /* ---------- 動作 ---------- */
   async function copy(it, el) {
@@ -306,7 +325,11 @@
     el.innerHTML = '';
     const inp = h('input', { class: 'field', id: 'stkQ', type: 'search', placeholder: '搜尋名稱、群組、標籤', value: q, autocomplete: 'off', enterkeyhint: 'search' });
     inp.addEventListener('input', () => { q = inp.value; render(); });
-    el.append(h('div', { class: 'sbar' }, inp, h('button', { class: 'btn sm', text: loading ? '…' : '↻', title: '重新讀取 pCloud', onclick: () => loadList(true) })));
+    const cur = SORTS.find(x => x[0] === sortBy) || SORTS[0];
+    const sortBtn = h('button', { class: 'btn sm', text: '⇅ ' + cur[1], title: '排序：名稱 → 最新 → 最近用', onclick: () => {
+      const i = SORTS.findIndex(x => x[0] === sortBy); sortBy = SORTS[(i + 1) % SORTS.length][0];
+      try { localStorage.setItem('om-stk-sort', sortBy); } catch (e) {} render(); } });
+    el.append(h('div', { class: 'sbar' }, inp, sortBtn, h('button', { class: 'btn sm', text: loading ? '…' : '↻', title: '重新讀取 pCloud', onclick: () => loadList(true) })));
     if (keepFocus) { inp.focus(); try { inp.setSelectionRange(q.length, q.length); } catch (e) {} }
 
     if (!data) { el.append(h('p', { class: 'hint', text: err || '讀取貼紙庫中…' })); return; }
@@ -316,7 +339,7 @@
     const k = q.trim().toLowerCase();
     if (k) {
       const hits = data.items.filter(it => [it.n, it.g, ...(it.t || [])].some(v => (v || '').toLowerCase().includes(k)));
-      el.append(h('div', { class: 'shead' }, '搜尋結果', h('span', { class: 'n', text: `${hits.length} 張` })), grid(hits));
+      el.append(h('div', { class: 'shead' }, '搜尋結果', h('span', { class: 'n', text: `${hits.length} 張` })), grid(sortItems(hits)));
       return;
     }
     const go = path => { view.g = path; render(); el.scrollIntoView({ block: 'nearest' }); };
@@ -326,7 +349,7 @@
       return;
     }
     if (view.g === '__root') {
-      const items = folderInfo('').direct;
+      const items = sortItems(folderInfo('').direct);
       el.append(h('div', { class: 'scrumb' }, h('button', { text: '群組', onclick: () => go(null) }), h('span', { class: 'sep', text: '/' }), h('span', { class: 'cur', text: '未分組' })), grid(items));
       return;
     }
@@ -349,10 +372,10 @@
       const rec = recent.map(byId).filter(Boolean);
       if (rec.length) wrap.append(groupCard('Recent', rec.length, null, '🕘', () => go('__recent')));
     }
-    info.subs.forEach(f => wrap.append(groupCard(f.name, f.items.length, f.cover, null, () => go(f.full), f.hasSub)));
+    sortFolders(info.subs).forEach(f => wrap.append(groupCard(f.name, f.items.length, f.cover, null, () => go(f.full), f.hasSub)));
     if (!path && info.direct.length) wrap.append(groupCard('未分組', info.direct.length, info.direct[0], null, () => go('__root')));
     if (wrap.children.length) el.append(wrap);
-    if (path && info.direct.length) el.append(grid(info.direct));
+    if (path && info.direct.length) el.append(grid(sortItems(info.direct)));
     if (path) return;
     el.append(h('p', { class: 'hint', text: '點貼紙＝複製並放大，會動的貼紙在放大畫面裡會動，也可以存成 GIF；長按（電腦按右鍵）直接叫出選單。新貼紙用 pCloud App 存進貼紙資料夾就會出現。' }));
   }
